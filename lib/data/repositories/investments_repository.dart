@@ -22,24 +22,36 @@ final investmentsRepositoryProvider = Provider<InvestmentsRepository>((ref) {
   return InvestmentsRepository(alphaDio, brapiDio, Supabase.instance.client);
 });
 
-// Busca cotação em tempo real
-final stockQuoteProvider = FutureProvider.family<StockModel?, String>((ref, symbol) async {
+final stockQuoteProvider =
+    FutureProvider.family<StockModel?, String>((ref, symbol) async {
   return ref.read(investmentsRepositoryProvider).getStockQuote(symbol);
 });
 
-// Portfolio do usuário
-final portfolioProvider = FutureProvider.family<List<UserInvestmentModel>, String>((ref, userId) async {
+final portfolioProvider =
+    FutureProvider.family<List<UserInvestmentModel>, String>(
+        (ref, userId) async {
   return ref.read(investmentsRepositoryProvider).getUserPortfolio(userId);
 });
 
-// Busca de ações por termo
-final stockSearchProvider = FutureProvider.family<List<Map<String, String>>, String>((ref, query) async {
+final stockSearchProvider =
+    FutureProvider.family<List<Map<String, String>>, String>(
+        (ref, query) async {
   return ref.read(investmentsRepositoryProvider).searchStocks(query);
 });
 
-// Ações populares no Brasil
 final popularBrazilianStocksProvider = Provider<List<String>>((ref) {
-  return ['PETR4', 'VALE3', 'ITUB4', 'BBDC4', 'ABEV3', 'BBAS3', 'WEGE3', 'RENT3', 'LREN3', 'MGLU3'];
+  return [
+    'PETR4',
+    'VALE3',
+    'ITUB4',
+    'BBDC4',
+    'ABEV3',
+    'BBAS3',
+    'WEGE3',
+    'RENT3',
+    'LREN3',
+    'MGLU3'
+  ];
 });
 
 class InvestmentsRepository {
@@ -55,18 +67,13 @@ class InvestmentsRepository {
     try {
       final brapiQuote = await _getBrapiStockQuote(normalizedSymbol);
       if (brapiQuote != null) return brapiQuote;
-    } catch (_) {
-      // Tenta Alpha Vantage logo abaixo.
-    }
+    } catch (_) {}
 
     try {
       final alphaQuote = await _getAlphaVantageStockQuote(normalizedSymbol);
       if (alphaQuote != null) return alphaQuote;
-    } catch (_) {
-      // Usa mock logo abaixo.
-    }
+    } catch (_) {}
 
-    // Dados mockados para desenvolvimento e quando a API exceder limites.
     return _getMockStockData(normalizedSymbol);
   }
 
@@ -99,10 +106,20 @@ class InvestmentsRepository {
     );
   }
 
+  // CORREÇÃO: Adiciona .SA para ações brasileiras na Alpha Vantage
   Future<StockModel?> _getAlphaVantageStockQuote(String symbol) async {
+    // Se o símbolo não termina com .SA e não é um ticker americano (ex: AAPL), adiciona .SA
+    String apiSymbol = symbol;
+    if (!symbol.contains('.') &&
+        !symbol.startsWith('AAPL') &&
+        !symbol.startsWith('MSFT') &&
+        !symbol.startsWith('GOOGL')) {
+      apiSymbol = '$symbol.SA';
+    }
+
     final response = await _alphaDio.get('', queryParameters: {
       'function': 'GLOBAL_QUOTE',
-      'symbol': symbol,
+      'symbol': apiSymbol,
       'apikey': AppConstants.alphaVantageApiKey,
     });
 
@@ -111,7 +128,8 @@ class InvestmentsRepository {
 
     final currentPrice = double.tryParse(quote['05. price'] ?? '0') ?? 0;
     final change = double.tryParse(quote['09. change'] ?? '0') ?? 0;
-    final changePercentStr = (quote['10. change percent'] ?? '0%').toString().replaceAll('%', '');
+    final changePercentStr =
+        (quote['10. change percent'] ?? '0%').toString().replaceAll('%', '');
     final changePercent = double.tryParse(changePercentStr) ?? 0;
 
     return StockModel(
@@ -144,14 +162,17 @@ class InvestmentsRepository {
       );
 
       final stocks = response.data['stocks'] as List<dynamic>? ?? [];
-      return stocks.map((s) {
-        final stock = s as Map<String, dynamic>;
-        return {
-          'symbol': (stock['stock'] ?? '').toString(),
-          'name': (stock['name'] ?? stock['stock'] ?? '').toString(),
-          'region': 'Brazil',
-        };
-      }).where((s) => s['symbol']!.isNotEmpty).toList();
+      return stocks
+          .map((s) {
+            final stock = s as Map<String, dynamic>;
+            return {
+              'symbol': (stock['stock'] ?? '').toString(),
+              'name': (stock['name'] ?? stock['stock'] ?? '').toString(),
+              'region': 'Brazil',
+            };
+          })
+          .where((s) => s['symbol']!.isNotEmpty)
+          .toList();
     } catch (_) {
       try {
         final response = await _alphaDio.get('', queryParameters: {
@@ -161,18 +182,21 @@ class InvestmentsRepository {
         });
 
         final matches = response.data['bestMatches'] as List<dynamic>? ?? [];
-        return matches.map((m) => {
-          'symbol': m['1. symbol'] as String,
-          'name': m['2. name'] as String,
-          'region': m['4. region'] as String,
-        }).toList();
+        return matches
+            .map((m) => {
+                  'symbol': m['1. symbol'] as String,
+                  'name': m['2. name'] as String,
+                  'region': m['4. region'] as String,
+                })
+            .toList();
       } catch (_) {
         return [];
       }
     }
   }
 
-  Future<List<Map<String, dynamic>>> getHistoricalData(String symbol, {String outputSize = 'compact'}) async {
+  Future<List<Map<String, dynamic>>> getHistoricalData(String symbol,
+      {String outputSize = 'compact'}) async {
     final normalizedSymbol = _normalizeSymbol(symbol);
     try {
       final response = await _brapiDio.get(
@@ -187,7 +211,10 @@ class InvestmentsRepository {
       final results = response.data['results'] as List<dynamic>? ?? [];
       if (results.isEmpty) return _getMockHistoricalData();
 
-      final prices = (results.first as Map<String, dynamic>)['historicalDataPrice'] as List<dynamic>? ?? [];
+      final prices =
+          (results.first as Map<String, dynamic>)['historicalDataPrice']
+                  as List<dynamic>? ??
+              [];
       if (prices.isEmpty) return _getMockHistoricalData();
 
       return prices.map((price) {
@@ -210,15 +237,19 @@ class InvestmentsRepository {
           'apikey': AppConstants.alphaVantageApiKey,
         });
 
-        final timeSeries = response.data['Time Series (Daily)'] as Map<String, dynamic>? ?? {};
-        return timeSeries.entries.take(30).map((entry) => {
-          'date': entry.key,
-          'close': double.tryParse(entry.value['4. close']) ?? 0,
-          'open': double.tryParse(entry.value['1. open']) ?? 0,
-          'high': double.tryParse(entry.value['2. high']) ?? 0,
-          'low': double.tryParse(entry.value['3. low']) ?? 0,
-          'volume': double.tryParse(entry.value['5. volume']) ?? 0,
-        }).toList();
+        final timeSeries =
+            response.data['Time Series (Daily)'] as Map<String, dynamic>? ?? {};
+        return timeSeries.entries
+            .take(30)
+            .map((entry) => {
+                  'date': entry.key,
+                  'close': double.tryParse(entry.value['4. close']) ?? 0,
+                  'open': double.tryParse(entry.value['1. open']) ?? 0,
+                  'high': double.tryParse(entry.value['2. high']) ?? 0,
+                  'low': double.tryParse(entry.value['3. low']) ?? 0,
+                  'volume': double.tryParse(entry.value['5. volume']) ?? 0,
+                })
+            .toList();
       } catch (_) {
         return _getMockHistoricalData();
       }
@@ -257,7 +288,8 @@ class InvestmentsRepository {
       'created_at': now.toIso8601String(),
     };
 
-    final result = await _client.from('investments').insert(data).select().single();
+    final result =
+        await _client.from('investments').insert(data).select().single();
     return UserInvestmentModel.fromJson(result);
   }
 
@@ -298,7 +330,6 @@ class InvestmentsRepository {
     return date.toIso8601String().substring(0, 10);
   }
 
-  // Mock data para desenvolvimento (limite free tier API)
   StockModel _getMockStockData(String symbol) {
     final mockData = {
       'PETR4': (28.45, 0.82, 2.97),
@@ -334,7 +365,10 @@ class InvestmentsRepository {
     for (int i = 29; i >= 0; i--) {
       price += (price * 0.02 * (0.5 - (i % 3 == 0 ? 1 : 0)));
       data.add({
-        'date': DateTime.now().subtract(Duration(days: i)).toIso8601String().substring(0, 10),
+        'date': DateTime.now()
+            .subtract(Duration(days: i))
+            .toIso8601String()
+            .substring(0, 10),
         'close': price,
         'open': price * 0.99,
         'high': price * 1.02,
@@ -347,36 +381,31 @@ class InvestmentsRepository {
 }
 
 // ============================================================
-// FINANCIAL CALCULATIONS PROVIDER
+// FINANCIAL CALCULATIONS PROVIDER (CORRIGIDO)
 // ============================================================
 final financialCalculationsProvider = Provider<FinancialCalculations>((ref) {
   return FinancialCalculations();
 });
 
 class FinancialCalculations {
-  // Juros Compostos: M = C * (1 + i)^n
-  double compoundInterest({
-    required double principal,
-    required double rate,
-    required int periods,
-  }) {
-    return principal * (1 + rate / 100).toInt().toDouble();
+  double compoundInterest(
+      {required double principal, required double rate, required int periods}) {
+    double result = principal;
+    for (int i = 0; i < periods; i++) {
+      result *= (1 + rate / 100);
+    }
+    return result;
   }
 
-  double compoundInterestFull({
-    required double principal,
-    required double rate,
-    required int periods,
-  }) {
+  double compoundInterestFull(
+      {required double principal, required double rate, required int periods}) {
     return principal * _pow(1 + rate / 100, periods);
   }
 
-  // VPL - Valor Presente Líquido
-  double npv({
-    required double initialInvestment,
-    required List<double> cashFlows,
-    required double discountRate,
-  }) {
+  double npv(
+      {required double initialInvestment,
+      required List<double> cashFlows,
+      required double discountRate}) {
     double npv = -initialInvestment;
     for (int i = 0; i < cashFlows.length; i++) {
       npv += cashFlows[i] / _pow(1 + discountRate / 100, i + 1);
@@ -384,11 +413,8 @@ class FinancialCalculations {
     return npv;
   }
 
-  // TIR - Taxa Interna de Retorno (aproximação numérica)
-  double? irr({
-    required double initialInvestment,
-    required List<double> cashFlows,
-  }) {
+  double? irr(
+      {required double initialInvestment, required List<double> cashFlows}) {
     double rate = 0.1;
     for (int iteration = 0; iteration < 1000; iteration++) {
       double npv = -initialInvestment;
@@ -406,16 +432,13 @@ class FinancialCalculations {
     return null;
   }
 
-  // Regra dos 72 - tempo para dobrar investimento
   double rule72(double annualRate) => 72 / annualRate;
 
-  // Prazo para aposentadoria
-  int yearsToRetirement({
-    required double currentSavings,
-    required double monthlyContribution,
-    required double targetAmount,
-    required double annualRate,
-  }) {
+  int yearsToRetirement(
+      {required double currentSavings,
+      required double monthlyContribution,
+      required double targetAmount,
+      required double annualRate}) {
     final monthlyRate = annualRate / 12 / 100;
     int months = 0;
     double savings = currentSavings;
@@ -424,16 +447,13 @@ class FinancialCalculations {
       savings = savings * (1 + monthlyRate) + monthlyContribution;
       months++;
     }
-
     return (months / 12).ceil();
   }
 
-  // Amortização SAC
-  List<Map<String, double>> sacAmortization({
-    required double principal,
-    required double annualRate,
-    required int months,
-  }) {
+  List<Map<String, double>> sacAmortization(
+      {required double principal,
+      required double annualRate,
+      required int months}) {
     final monthlyRate = annualRate / 12 / 100;
     final amortization = principal / months;
     var balance = principal;
@@ -450,7 +470,6 @@ class FinancialCalculations {
         'balance': balance > 0 ? balance : 0,
       });
     }
-
     return schedule;
   }
 

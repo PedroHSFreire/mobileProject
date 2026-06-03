@@ -9,19 +9,24 @@ final transactionsRepositoryProvider = Provider<TransactionsRepository>((ref) {
 });
 
 // Provider para lista de transações em tempo real
-final transactionsProvider = StreamProvider.family<List<TransactionModel>, String>((ref, userId) {
+final transactionsProvider =
+    StreamProvider.family<List<TransactionModel>, String>((ref, userId) {
   return ref.read(transactionsRepositoryProvider).watchTransactions(userId);
 });
 
 // Provider para resumo financeiro do mês
-final monthlySummaryProvider = FutureProvider.family<BudgetSummaryModel, String>((ref, userId) async {
+final monthlySummaryProvider =
+    FutureProvider.family<BudgetSummaryModel, String>((ref, userId) async {
   final repo = ref.read(transactionsRepositoryProvider);
   return repo.getMonthlySummary(userId);
 });
 
 // Provider para transações recentes (home)
-final recentTransactionsProvider = FutureProvider.family<List<TransactionModel>, String>((ref, userId) async {
-  return ref.read(transactionsRepositoryProvider).getRecentTransactions(userId, limit: 5);
+final recentTransactionsProvider =
+    FutureProvider.family<List<TransactionModel>, String>((ref, userId) async {
+  return ref
+      .read(transactionsRepositoryProvider)
+      .getRecentTransactions(userId, limit: 5);
 });
 
 class TransactionsRepository {
@@ -47,24 +52,23 @@ class TransactionsRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    var query = _client
-        .from('transactions')
-        .select()
-        .eq('user_id', userId);
+    var query = _client.from('transactions').select().eq('user_id', userId);
 
     if (category != null) query = query.eq('category', category);
     if (type != null) query = query.eq('type', type.name);
-    if (startDate != null) query = query.gte('date', startDate.toIso8601String());
+    if (startDate != null) {
+      query = query.gte('date', startDate.toIso8601String());
+    }
     if (endDate != null) query = query.lte('date', endDate.toIso8601String());
 
-    final data = await query
-        .order('date', ascending: false)
-        .range(page * AppConstants.pageSize, (page + 1) * AppConstants.pageSize - 1);
+    final data = await query.order('date', ascending: false).range(
+        page * AppConstants.pageSize, (page + 1) * AppConstants.pageSize - 1);
 
     return data.map((e) => TransactionModel.fromJson(e)).toList();
   }
 
-  Future<List<TransactionModel>> getRecentTransactions(String userId, {int limit = 5}) async {
+  Future<List<TransactionModel>> getRecentTransactions(String userId,
+      {int limit = 5}) async {
     final data = await _client
         .from('transactions')
         .select()
@@ -101,7 +105,8 @@ class TransactionsRepository {
       'created_at': now.toIso8601String(),
     };
 
-    final result = await _client.from('transactions').insert(data).select().single();
+    final result =
+        await _client.from('transactions').insert(data).select().single();
     return TransactionModel.fromJson(result);
   }
 
@@ -145,7 +150,8 @@ class TransactionsRepository {
     }
 
     final totalSavings = totalIncome - totalExpenses;
-    final savingsRate = totalIncome > 0 ? (totalSavings / totalIncome) * 100 : 0;
+    final savingsRate =
+        totalIncome > 0 ? (totalSavings / totalIncome) * 100 : 0;
 
     return BudgetSummaryModel(
       totalIncome: totalIncome,
@@ -159,7 +165,8 @@ class TransactionsRepository {
   }
 
   // Funções financeiras
-  Future<Map<String, List<double>>> getMonthlyEvolution(String userId, {int months = 6}) async {
+  Future<Map<String, List<double>>> getMonthlyEvolution(String userId,
+      {int months = 6}) async {
     final now = DateTime.now();
     final startDate = DateTime(now.year, now.month - months, 1);
 

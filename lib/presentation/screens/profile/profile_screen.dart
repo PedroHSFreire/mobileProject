@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax/iconsax.dart';
@@ -19,157 +18,165 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: userAsync.when(
-        data: (user) => _ProfileContent(user: user, themeMode: themeMode),
+        data: (user) => user == null
+            ? _ErrorMessage(onRetry: () => ref.invalidate(currentUserProvider))
+            : _ProfileContent(user: user, themeMode: themeMode),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        error: (e, _) =>
+            _ErrorMessage(onRetry: () => ref.invalidate(currentUserProvider)),
+      ),
+    );
+  }
+}
+
+class _ErrorMessage extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _ErrorMessage({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Iconsax.warning_2, size: 48, color: Colors.grey),
+          const SizedBox(height: 12),
+          const Text('Erro ao carregar perfil'),
+          const SizedBox(height: 16),
+          ElevatedButton(
+              onPressed: onRetry, child: const Text('Tentar novamente')),
+        ],
       ),
     );
   }
 }
 
 class _ProfileContent extends ConsumerWidget {
-  final UserModel? user;
+  final UserModel user;
   final ThemeMode themeMode;
-
-  const _ProfileContent({this.user, required this.themeMode});
+  const _ProfileContent({required this.user, required this.themeMode});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (user == null) return const SizedBox();
-
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          // Avatar & name
-          Column(
-            children: [
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: AppTheme.primaryGreen.withAlpha((0.2 * 255).round()),
-                child: Text(
-                  user!.name.isNotEmpty ? user!.name[0].toUpperCase() : 'U',
-                  style: TextStyle(
-                    color: AppTheme.primaryGreen,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 32,
-                    fontFamily: 'Poppins',
-                  ),
-                ),
+          CircleAvatar(
+            radius: 56,
+            backgroundColor:
+                (isDark ? AppTheme.primaryDark : AppTheme.primaryLight)
+                    .withAlpha(40),
+            child: Text(
+              user.name[0].toUpperCase(),
+              style: TextStyle(
+                fontSize: 36,
+                fontWeight: FontWeight.bold,
+                color: isDark ? AppTheme.primaryDark : AppTheme.primaryLight,
               ),
-              const SizedBox(height: 12),
-              Text(user!.name, style: Theme.of(context).textTheme.headlineSmall),
-              Text(user!.email, style: Theme.of(context).textTheme.bodyMedium),
-            ],
-          ).animate().fadeIn(),
-
-          const SizedBox(height: 32),
-
-          // Config section
-          _SectionTitle('Configurações'),
-
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(user.name, style: Theme.of(context).textTheme.headlineSmall),
+          Text(user.email, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 40),
+          const _SectionTitle('Configurações'),
           _SettingsTile(
             icon: Iconsax.moon,
             title: 'Tema escuro',
             trailing: Switch(
               value: themeMode == ThemeMode.dark,
               onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
-              activeThumbColor: AppTheme.primaryGreen,
+              activeThumbColor:
+                  isDark ? AppTheme.primaryDark : AppTheme.primaryLight,
             ),
-          ).animate().fadeIn(delay: 100.ms),
-
+          ),
           _SettingsTile(
             icon: Iconsax.user_edit,
             title: 'Editar perfil',
-            onTap: () => _showEditProfile(context, ref),
-          ).animate().fadeIn(delay: 150.ms),
-
+            onTap: () => _editProfile(context, ref),
+          ),
           _SettingsTile(
             icon: Iconsax.wallet,
-            title: 'Configurar orçamento',
-            onTap: () => _showBudgetConfig(context, ref),
-          ).animate().fadeIn(delay: 200.ms),
-
-          const SizedBox(height: 24),
-
-          _SectionTitle('Sobre'),
-
-          _SettingsTile(
+            title: 'Orçamento mensal',
+            onTap: () => _budgetConfig(context, ref),
+          ),
+          const SizedBox(height: 28),
+          const _SectionTitle('Sobre'),
+          const _SettingsTile(
             icon: Iconsax.info_circle,
-            title: 'Versão do app',
-            trailing: Text('1.0.0', style: Theme.of(context).textTheme.bodyMedium),
-          ).animate().fadeIn(delay: 250.ms),
-
+            title: 'Versão',
+            trailing: Text('1.0.0'),
+          ),
           _SettingsTile(
             icon: Iconsax.shield_tick,
-            title: 'Política de privacidade',
+            title: 'Privacidade',
             onTap: () {},
-          ).animate().fadeIn(delay: 300.ms),
-
-          const SizedBox(height: 24),
-
+          ),
+          const SizedBox(height: 28),
           _SettingsTile(
             icon: Iconsax.logout,
             title: 'Sair',
-            titleColor: AppTheme.dangerRed,
-            iconColor: AppTheme.dangerRed,
-            onTap: () => _confirmLogout(context, ref),
-          ).animate().fadeIn(delay: 350.ms),
-
+            titleColor: AppTheme.errorDark,
+            iconColor: AppTheme.errorDark,
+            onTap: () => _logout(context, ref),
+          ),
           const SizedBox(height: 80),
         ],
       ),
     );
   }
 
-  void _showEditProfile(BuildContext context, WidgetRef ref) {
-    final nameCtrl = TextEditingController(text: user?.name);
-    final incomeCtrl = TextEditingController(text: user?.monthlyIncome.toStringAsFixed(0));
+  void _editProfile(BuildContext context, WidgetRef ref) {
+    final nameCtrl = TextEditingController(text: user.name);
+    final incomeCtrl =
+        TextEditingController(text: user.monthlyIncome.toStringAsFixed(0));
     bool loading = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => Padding(
           padding: EdgeInsets.only(
-            left: 24, right: 24, top: 24,
+            left: 24,
+            right: 24,
+            top: 24,
             bottom: MediaQuery.of(context).viewInsets.bottom + 24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Editar Perfil', style: Theme.of(context).textTheme.titleLarge),
+              const Text('Editar perfil',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
               const SizedBox(height: 20),
               TextField(
                 controller: nameCtrl,
                 decoration: const InputDecoration(labelText: 'Nome'),
                 textCapitalization: TextCapitalization.words,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextField(
                 controller: incomeCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Renda mensal (R\$)'),
+                decoration:
+                    const InputDecoration(labelText: 'Renda mensal (R\$)'),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               LoadingButton(
                 onPressed: () async {
-                  if (user == null) return;
                   setLocal(() => loading = true);
-                  try {
-                    final updated = user!.copyWith(
-                      name: nameCtrl.text.trim(),
-                      monthlyIncome: double.tryParse(incomeCtrl.text) ?? 0,
-                    );
-                    await ref.read(authRepositoryProvider).updateProfile(updated);
-                    ref.invalidate(currentUserProvider);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  } finally {
-                    setLocal(() => loading = false);
-                  }
+                  await ref.read(authRepositoryProvider).updateProfile(
+                        user.copyWith(
+                          name: nameCtrl.text.trim(),
+                          monthlyIncome: double.tryParse(incomeCtrl.text) ?? 0,
+                        ),
+                      );
+                  ref.invalidate(currentUserProvider);
+                  if (ctx.mounted) Navigator.pop(ctx);
                 },
                 isLoading: loading,
                 child: const Text('Salvar'),
@@ -181,51 +188,49 @@ class _ProfileContent extends ConsumerWidget {
     );
   }
 
-  void _showBudgetConfig(BuildContext context, WidgetRef ref) {
-    final budgetCtrl = TextEditingController(text: user?.monthlyBudget.toStringAsFixed(0));
+  void _budgetConfig(BuildContext context, WidgetRef ref) {
+    final budgetCtrl =
+        TextEditingController(text: user.monthlyBudget.toStringAsFixed(0));
     bool loading = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => Padding(
           padding: EdgeInsets.only(
-            left: 24, right: 24, top: 24,
+            left: 24,
+            right: 24,
+            top: 24,
             bottom: MediaQuery.of(context).viewInsets.bottom + 24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Orçamento Mensal', style: Theme.of(context).textTheme.titleLarge),
+              const Text('Orçamento mensal',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              Text('Define o limite máximo de gastos por mês', style: Theme.of(context).textTheme.bodyMedium),
+              const Text('Defina o limite de gastos mensais',
+                  style: TextStyle(color: Colors.grey)),
               const SizedBox(height: 20),
               TextField(
                 controller: budgetCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Orçamento (R\$)',
-                  prefixText: 'R\$ ',
-                ),
+                decoration: const InputDecoration(labelText: 'Valor (R\$)'),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               LoadingButton(
                 onPressed: () async {
-                  if (user == null) return;
                   setLocal(() => loading = true);
-                  try {
-                    final updated = user!.copyWith(
-                      monthlyBudget: double.tryParse(budgetCtrl.text) ?? 0,
-                    );
-                    await ref.read(authRepositoryProvider).updateProfile(updated);
-                    ref.invalidate(currentUserProvider);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  } finally {
-                    setLocal(() => loading = false);
-                  }
+                  await ref.read(authRepositoryProvider).updateProfile(
+                        user.copyWith(
+                            monthlyBudget:
+                                double.tryParse(budgetCtrl.text) ?? 0),
+                      );
+                  ref.invalidate(currentUserProvider);
+                  if (ctx.mounted) Navigator.pop(ctx);
                 },
                 isLoading: loading,
                 child: const Text('Salvar'),
@@ -237,21 +242,23 @@ class _ProfileContent extends ConsumerWidget {
     );
   }
 
-  void _confirmLogout(BuildContext context, WidgetRef ref) {
+  void _logout(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
         title: const Text('Sair'),
-        content: const Text('Tem certeza que deseja sair da conta?'),
+        content: const Text('Tem certeza?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
           TextButton(
             onPressed: () async {
-              Navigator.pop(ctx);
               await ref.read(authRepositoryProvider).signOut();
               if (context.mounted) context.go('/auth/login');
             },
-            style: TextButton.styleFrom(foregroundColor: AppTheme.dangerRed),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorDark),
             child: const Text('Sair'),
           ),
         ],
@@ -266,12 +273,11 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(title,
+          style: const TextStyle(
+              fontWeight: FontWeight.w500, fontSize: 14, color: Colors.grey)),
     );
   }
 }
@@ -283,7 +289,6 @@ class _SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? titleColor;
   final Color? iconColor;
-
   const _SettingsTile({
     required this.icon,
     required this.title,
@@ -296,25 +301,30 @@ class _SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withAlpha(8),
+              blurRadius: 4,
+              offset: const Offset(0, 2))
+        ],
       ),
       child: ListTile(
-        leading: Icon(icon, color: iconColor ?? Theme.of(context).colorScheme.primary, size: 22),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: titleColor,
-            fontFamily: 'Poppins',
-            fontWeight: FontWeight.w500,
-          ),
+        leading: Icon(
+          icon,
+          color: iconColor ??
+              (Theme.of(context).brightness == Brightness.dark
+                  ? AppTheme.primaryDark
+                  : AppTheme.primaryLight),
         ),
-        trailing: trailing ?? (onTap != null ? const Icon(Icons.chevron_right) : null),
+        title: Text(title, style: TextStyle(color: titleColor)),
+        trailing: trailing ??
+            (onTap != null ? const Icon(Icons.chevron_right) : null),
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
     );
   }

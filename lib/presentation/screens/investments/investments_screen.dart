@@ -19,8 +19,8 @@ class InvestmentsScreen extends ConsumerStatefulWidget {
 class _InvestmentsScreenState extends ConsumerState<InvestmentsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final _searchController = TextEditingController();
-  String _searchQuery = '';
+  final _searchCtrl = TextEditingController();
+  String _search = '';
 
   @override
   void initState() {
@@ -31,45 +31,40 @@ class _InvestmentsScreenState extends ConsumerState<InvestmentsScreen>
   @override
   void dispose() {
     _tabController.dispose();
-    _searchController.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserProvider);
-    final popularStocks = ref.watch(popularBrazilianStocksProvider);
-    final currencyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final popular = ref.watch(popularBrazilianStocksProvider);
+    final currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Investimentos'),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppTheme.primaryGreen,
-          labelColor: AppTheme.primaryGreen,
-          tabs: const [
-            Tab(text: 'Mercado'),
-            Tab(text: 'Minha Carteira'),
-          ],
+          indicatorColor: isDark ? AppTheme.primaryDark : AppTheme.primaryLight,
+          labelColor: isDark ? AppTheme.primaryDark : AppTheme.primaryLight,
+          tabs: const [Tab(text: 'Mercado'), Tab(text: 'Carteira')],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          // Market Tab
           _MarketTab(
-            searchController: _searchController,
-            searchQuery: _searchQuery,
-            onSearchChanged: (v) => setState(() => _searchQuery = v),
-            popularStocks: popularStocks,
+            searchCtrl: _searchCtrl,
+            search: _search,
+            onSearchChanged: (v) => setState(() => _search = v),
+            popularStocks: popular,
           ),
-
-          // Portfolio Tab
           userAsync.when(
             data: (user) => user != null
-                ? _PortfolioTab(userId: user.id, currencyFormat: currencyFormat)
-                : const Center(child: Text('Faça login para ver sua carteira')),
+                ? _PortfolioTab(userId: user.id, currency: currency)
+                : const Center(child: Text('Faça login')),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Erro: $e')),
           ),
@@ -80,38 +75,37 @@ class _InvestmentsScreenState extends ConsumerState<InvestmentsScreen>
 }
 
 class _MarketTab extends ConsumerWidget {
-  final TextEditingController searchController;
-  final String searchQuery;
+  final TextEditingController searchCtrl;
+  final String search;
   final ValueChanged<String> onSearchChanged;
   final List<String> popularStocks;
 
   const _MarketTab({
-    required this.searchController,
-    required this.searchQuery,
+    required this.searchCtrl,
+    required this.search,
     required this.onSearchChanged,
     required this.popularStocks,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currencyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
-
+    final currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
-              controller: searchController,
+              controller: searchCtrl,
               onChanged: onSearchChanged,
               decoration: InputDecoration(
-                hintText: 'Buscar ação (ex: PETR4, AAPL)...',
+                hintText: 'Buscar ação (PETR4, AAPL...)',
                 prefixIcon: const Icon(Iconsax.search_normal),
-                suffixIcon: searchQuery.isNotEmpty
+                suffixIcon: search.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),
                         onPressed: () {
-                          searchController.clear();
+                          searchCtrl.clear();
                           onSearchChanged('');
                         },
                       )
@@ -120,100 +114,98 @@ class _MarketTab extends ConsumerWidget {
             ),
           ),
         ),
-
-        // Market summary strip
+        SliverToBoxAdapter(child: _MarketSummaryStrip()), // const removido
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _MarketSummaryStrip(),
-          ),
-        ),
-
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              searchQuery.isEmpty ? 'Ações Populares' : 'Resultados da busca',
+              search.isEmpty ? 'Ações em destaque' : 'Resultado',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
         ),
-
         SliverList(
           delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final symbol = searchQuery.isEmpty
-                  ? popularStocks[index]
-                  : '${searchQuery.toUpperCase().trim()}';
-
-              if (searchQuery.isNotEmpty && index > 0) return null;
-
+            (context, i) {
+              final symbol = search.isEmpty
+                  ? popularStocks[i]
+                  : search.trim().toUpperCase();
+              if (search.isNotEmpty && i > 0) return null;
               final stockAsync = ref.watch(stockQuoteProvider(symbol));
-
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: stockAsync.when(
                   data: (stock) => stock != null
-                      ? _StockCard(stock: stock, currencyFormat: currencyFormat)
+                      ? _StockCard(stock: stock, currency: currency)
                           .animate()
-                          .fadeIn(delay: Duration(milliseconds: index * 60))
+                          .fadeIn(delay: Duration(milliseconds: i * 50))
                       : const SizedBox(),
-                  loading: () => _StockCardSkeleton(),
-                  error: (e, _) => const SizedBox(),
+                  loading: () => _StockCardSkeleton(), // const removido
+                  error: (_, __) => const SizedBox(),
                 ),
               );
             },
-            childCount: searchQuery.isEmpty ? popularStocks.length : 1,
+            childCount: search.isEmpty ? popularStocks.length : 1,
           ),
         ),
-
         const SliverToBoxAdapter(child: SizedBox(height: 80)),
       ],
     );
   }
 }
 
-class _MarketSummaryStrip extends ConsumerWidget {
+class _MarketSummaryStrip extends StatelessWidget {
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final indices = [
-      {'name': 'IBOVESPA', 'value': '128.450', 'change': '+1.24%', 'positive': true},
-      {'name': 'S&P 500', 'value': '5.204', 'change': '+0.87%', 'positive': true},
-      {'name': 'USD/BRL', 'value': '4.98', 'change': '-0.32%', 'positive': false},
+      ('IBOVESPA', '128.450', '+1.24%', true),
+      ('S&P 500', '5.204', '+0.87%', true),
+      ('USD/BRL', '4.98', '-0.32%', false),
     ];
-
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
-      height: 72,
-      child: ListView.builder(
+      height: 90,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: indices.length,
-        itemBuilder: (context, i) {
-          final idx = indices[i];
-          final positive = idx['positive'] as bool;
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final (name, value, change, up) = indices[i];
           return Container(
             width: 140,
-            margin: EdgeInsets.only(right: 8, bottom: 8),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Theme.of(context).cardTheme.color,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Theme.of(context).dividerColor),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withAlpha(10),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2))
+              ],
             ),
-                child: Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(idx['name'] as String, style: const TextStyle(fontSize: 11, fontFamily: 'Poppins', color: Colors.grey)),
+                Text(name,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(idx['value'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
+                    Text(value,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
                     Text(
-                      idx['change'] as String,
+                      change,
                       style: TextStyle(
-                        fontSize: 11,
-                        fontFamily: 'Poppins',
-                        color: positive ? AppTheme.primaryGreen : AppTheme.dangerRed,
+                        color: up
+                            ? (isDark
+                                ? AppTheme.primaryDark
+                                : AppTheme.primaryLight)
+                            : AppTheme.errorDark,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -230,76 +222,93 @@ class _MarketSummaryStrip extends ConsumerWidget {
 
 class _StockCard extends StatelessWidget {
   final StockModel stock;
-  final NumberFormat currencyFormat;
-
-  const _StockCard({required this.stock, required this.currencyFormat});
+  final NumberFormat currency;
+  const _StockCard({required this.stock, required this.currency});
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: () => context.go('/investments/${stock.symbol}'),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).cardTheme.color,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withAlpha(10),
+                blurRadius: 6,
+                offset: const Offset(0, 2))
+          ],
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                color: stock.isPositive
-                  ? AppTheme.primaryGreen.withAlpha((0.15 * 255).round())
-                  : AppTheme.dangerRed.withAlpha((0.15 * 255).round()),
-                borderRadius: BorderRadius.circular(12),
+                color: (stock.isPositive
+                        ? (isDark
+                            ? AppTheme.primaryDark
+                            : AppTheme.primaryLight)
+                        : AppTheme.errorDark)
+                    .withAlpha(40),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Center(
                 child: Text(
                   stock.symbol.substring(0, stock.symbol.length.clamp(0, 2)),
                   style: TextStyle(
-                    color: stock.isPositive ? AppTheme.primaryGreen : AppTheme.dangerRed,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
+                    color: stock.isPositive
+                        ? (isDark
+                            ? AppTheme.primaryDark
+                            : AppTheme.primaryLight)
+                        : AppTheme.errorDark,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(stock.symbol, style: Theme.of(context).textTheme.titleMedium),
-                  Text(stock.name, style: Theme.of(context).textTheme.bodySmall),
+                  Text(stock.symbol,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(stock.name,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 ],
               ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  currencyFormat.format(stock.currentPrice),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                Text(currency.format(stock.currentPrice),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: stock.isPositive
-                      ? AppTheme.primaryGreen.withAlpha((0.15 * 255).round())
-                      : AppTheme.dangerRed.withAlpha((0.15 * 255).round()),
-                    borderRadius: BorderRadius.circular(6),
+                    color: (stock.isPositive
+                            ? (isDark
+                                ? AppTheme.primaryDark
+                                : AppTheme.primaryLight)
+                            : AppTheme.errorDark)
+                        .withAlpha(40),
+                    borderRadius: BorderRadius.circular(30),
                   ),
                   child: Text(
                     '${stock.isPositive ? '+' : ''}${stock.changePercent.toStringAsFixed(2)}%',
                     style: TextStyle(
-                      color: stock.isPositive ? AppTheme.primaryGreen : AppTheme.dangerRed,
+                      color: stock.isPositive
+                          ? (isDark
+                              ? AppTheme.primaryDark
+                              : AppTheme.primaryLight)
+                          : AppTheme.errorDark,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'Poppins',
                     ),
                   ),
                 ),
@@ -316,10 +325,10 @@ class _StockCardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 76,
+      height: 80,
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(28),
       ),
     );
   }
@@ -327,91 +336,91 @@ class _StockCardSkeleton extends StatelessWidget {
 
 class _PortfolioTab extends ConsumerWidget {
   final String userId;
-  final NumberFormat currencyFormat;
-
-  const _PortfolioTab({required this.userId, required this.currencyFormat});
+  final NumberFormat currency;
+  const _PortfolioTab({required this.userId, required this.currency});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final portfolioAsync = ref.watch(portfolioProvider(userId));
-
     return portfolioAsync.when(
       data: (investments) {
         if (investments.isEmpty) {
-          return Center(
+          return const Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Iconsax.chart_fail, size: 64, color: Theme.of(context).colorScheme.onSurface.withAlpha((0.3 * 255).round())),
-                const SizedBox(height: 16),
-                Text('Carteira vazia', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Text('Vá ao Mercado e adicione seus investimentos', style: Theme.of(context).textTheme.bodyMedium),
+                Icon(Iconsax.chart_fail, size: 64, color: Colors.grey),
+                SizedBox(height: 12),
+                Text('Carteira vazia',
+                    style: TextStyle(fontWeight: FontWeight.w500)),
+                Text('Adicione seus primeiros investimentos'),
               ],
             ),
           );
         }
-
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: investments.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) return _PortfolioSummary(investments: investments, currencyFormat: currencyFormat);
-
-            final inv = investments[index - 1];
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return _PortfolioSummary(
+                  investments: investments, currency: currency);
+            }
+            final inv = investments[i - 1];
             final stockAsync = ref.watch(stockQuoteProvider(inv.symbol));
-
             return stockAsync.when(
               data: (stock) {
-                final currentPrice = stock?.currentPrice ?? inv.averagePrice;
-                final pl = inv.profitLoss(currentPrice);
-                final plPct = inv.profitLossPercent(currentPrice);
+                final price = stock?.currentPrice ?? inv.averagePrice;
+                final pl = inv.profitLoss(price);
+                final plPct = inv.profitLossPercent(price);
                 final isPos = pl >= 0;
-
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardTheme.color,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Theme.of(context).dividerColor),
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withAlpha(8),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2))
+                    ],
                   ),
-                  child: Column(
+                  child: Row(
                     children: [
-                      Row(
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(inv.symbol,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            Text('${inv.quantity.toStringAsFixed(0)} ações',
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(inv.symbol, style: Theme.of(context).textTheme.titleMedium),
-                                Text('${inv.quantity.toStringAsFixed(0)} ações', style: Theme.of(context).textTheme.bodySmall),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                currencyFormat.format(inv.currentValue(currentPrice)),
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              Text(
-                                '${isPos ? '+' : ''}${currencyFormat.format(pl)} (${plPct.toStringAsFixed(2)}%)',
-                                style: TextStyle(
-                                  color: isPos ? AppTheme.primaryGreen : AppTheme.dangerRed,
-                                  fontSize: 12,
-                                  fontFamily: 'Poppins',
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
+                          Text(currency.format(inv.currentValue(price)),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            '${isPos ? '+' : ''}${currency.format(pl)} (${plPct.toStringAsFixed(2)}%)',
+                            style: TextStyle(
+                                color: isPos
+                                    ? AppTheme.primaryDark
+                                    : AppTheme.errorDark,
+                                fontSize: 12),
                           ),
                         ],
                       ),
                     ],
                   ),
-                ).animate().fadeIn(delay: Duration(milliseconds: index * 50));
+                ).animate().fadeIn(delay: Duration(milliseconds: i * 50));
               },
               loading: () => const SizedBox(height: 80),
               error: (_, __) => const SizedBox(),
@@ -427,36 +436,49 @@ class _PortfolioTab extends ConsumerWidget {
 
 class _PortfolioSummary extends StatelessWidget {
   final List<UserInvestmentModel> investments;
-  final NumberFormat currencyFormat;
-
-  const _PortfolioSummary({required this.investments, required this.currencyFormat});
+  final NumberFormat currency;
+  const _PortfolioSummary({required this.investments, required this.currency});
 
   @override
   Widget build(BuildContext context) {
-    final totalInvested = investments.fold<double>(0, (sum, inv) => sum + inv.totalInvested);
-
+    final total =
+        investments.fold<double>(0, (s, inv) => s + inv.totalInvested);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
+      padding: const EdgeInsets.all(24),
       margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1C2537), Color(0xFF0F172A)],
+        gradient: LinearGradient(
+          colors: [
+            isDark ? AppTheme.primaryDark : AppTheme.primaryLight,
+            isDark ? AppTheme.secondaryDark : AppTheme.secondaryLight
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: [
+          BoxShadow(
+              color: (isDark ? AppTheme.primaryDark : AppTheme.primaryLight)
+                  .withAlpha(50),
+              blurRadius: 16,
+              offset: const Offset(0, 8))
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Total investido', style: TextStyle(color: Colors.white60, fontFamily: 'Poppins', fontSize: 14)),
-          const SizedBox(height: 4),
-          Text(
-            currencyFormat.format(totalInvested),
-            style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700, fontFamily: 'Poppins'),
-          ),
-          const SizedBox(height: 12),
-          Text('${investments.length} ativo(s) na carteira', style: const TextStyle(color: Colors.white60, fontFamily: 'Poppins', fontSize: 13)),
+          const Text('Total investido',
+              style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 6),
+          Text(currency.format(total),
+              style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white)),
+          const SizedBox(height: 8),
+          Text('${investments.length} ativo(s)',
+              style: const TextStyle(color: Colors.white70)),
         ],
       ),
     );

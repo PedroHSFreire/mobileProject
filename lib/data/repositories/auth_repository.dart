@@ -56,11 +56,8 @@ class AuthRepository {
   }
 
   Future<UserModel?> getUserProfile(String userId) async {
-    final data = await _client
-        .from('profiles')
-        .select()
-        .eq('id', userId)
-        .maybeSingle();
+    final data =
+        await _client.from('profiles').select().eq('id', userId).maybeSingle();
 
     if (data == null) return null;
     return UserModel.fromJson(data);

@@ -31,9 +31,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
-
     try {
       await ref.read(authRepositoryProvider).signIn(
             email: _emailController.text.trim(),
@@ -43,9 +41,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Email ou senha incorretos'),
-            backgroundColor: AppTheme.dangerRed,
+          const SnackBar(
+            content: Text('Email ou senha incorretos'),
+            backgroundColor: AppTheme.errorDark,
           ),
         );
       }
@@ -58,110 +56,105 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 32),
-                // Logo / Brand
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryGreen,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(Iconsax.chart_21, color: Colors.white, size: 28),
-                ).animate().scale(duration: 400.ms, curve: Curves.elasticOut),
-
-                const SizedBox(height: 32),
-
-                Text(
-                  'Bem-vindo\nde volta 👋',
-                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppTheme.primaryDark,
+                          AppTheme.primaryDark.withAlpha(180)
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.2),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  'Entre na sua conta para continuar',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ).animate().fadeIn(delay: 200.ms),
-
-                const SizedBox(height: 40),
-
-                AppTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  hint: 'seu@email.com',
-                  prefixIcon: Iconsax.sms,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Digite seu email';
-                    if (!v.contains('@')) return 'Email inválido';
-                    return null;
-                  },
-                ).animate().fadeIn(delay: 300.ms).slideY(begin: 0.1),
-
-                const SizedBox(height: 16),
-
-                AppTextField(
-                  controller: _passwordController,
-                  label: 'Senha',
-                  hint: '••••••••',
-                  prefixIcon: Iconsax.lock,
-                  obscureText: _obscurePassword,
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Iconsax.eye_slash : Iconsax.eye),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Digite sua senha';
-                    if (v.length < 6) return 'Senha muito curta';
-                    return null;
-                  },
-                ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.1),
-
-                const SizedBox(height: 12),
-
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => _showForgotPassword(),
-                    child: const Text('Esqueceu a senha?'),
-                  ),
-                ).animate().fadeIn(delay: 450.ms),
-
-                const SizedBox(height: 24),
-
-                LoadingButton(
-                  onPressed: _login,
-                  isLoading: _isLoading,
-                  child: const Text('Entrar'),
-                ).animate().fadeIn(delay: 500.ms).slideY(begin: 0.1),
-
-                const SizedBox(height: 24),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Não tem conta? ',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                    TextButton(
-                      onPressed: () => context.go('/auth/register'),
-                      child: const Text('Criar conta'),
+                    child: const Icon(Iconsax.chart_21,
+                        size: 40, color: Colors.white),
+                  ).animate().scale(duration: 400.ms, curve: Curves.elasticOut),
+                  const SizedBox(height: 48),
+                  Text(
+                    'Bem-vindo de volta',
+                    style: Theme.of(context).textTheme.displaySmall,
+                    textAlign: TextAlign.center,
+                  ).animate().fadeIn(delay: 100.ms),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Entre para continuar',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                    textAlign: TextAlign.center,
+                  ).animate().fadeIn(delay: 150.ms),
+                  const SizedBox(height: 48),
+                  AppTextField(
+                    controller: _emailController,
+                    label: 'E-mail',
+                    hint: 'seu@email.com',
+                    prefixIcon: Iconsax.sms,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Digite seu e-mail';
+                      if (!v.contains('@')) return 'E-mail inválido';
+                      return null;
+                    },
+                  ).animate().fadeIn(delay: 200.ms),
+                  const SizedBox(height: 20),
+                  AppTextField(
+                    controller: _passwordController,
+                    label: 'Senha',
+                    hint: '••••••••',
+                    prefixIcon: Iconsax.lock,
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                          _obscurePassword ? Iconsax.eye_slash : Iconsax.eye),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
-                  ],
-                ).animate().fadeIn(delay: 600.ms),
-              ],
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Digite sua senha';
+                      if (v.length < 6) return 'Senha muito curta';
+                      return null;
+                    },
+                  ).animate().fadeIn(delay: 250.ms),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => _showForgotPassword(),
+                      child: const Text('Esqueceu a senha?'),
+                    ),
+                  ).animate().fadeIn(delay: 300.ms),
+                  const SizedBox(height: 32),
+                  LoadingButton(
+                    onPressed: _login,
+                    isLoading: _isLoading,
+                    child: const Text('Entrar'),
+                  ).animate().fadeIn(delay: 350.ms),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Não tem conta? ',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      TextButton(
+                        onPressed: () => context.go('/auth/register'),
+                        child: const Text('Criar conta'),
+                      ),
+                    ],
+                  ).animate().fadeIn(delay: 400.ms),
+                ],
+              ),
             ),
           ),
         ),
@@ -174,31 +167,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
         title: const Text('Recuperar senha'),
         content: TextField(
           controller: emailCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Email',
-            hintText: 'seu@email.com',
-          ),
+          decoration: const InputDecoration(labelText: 'E-mail'),
           keyboardType: TextInputType.emailAddress,
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
           ElevatedButton(
             onPressed: () async {
               try {
-                await ref.read(authRepositoryProvider).resetPassword(emailCtrl.text.trim());
+                await ref
+                    .read(authRepositoryProvider)
+                    .resetPassword(emailCtrl.text.trim());
                 if (mounted) {
+                  // ignore: use_build_context_synchronously
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Email de recuperação enviado!')),
+                    const SnackBar(
+                        content: Text('E-mail de recuperação enviado!')),
                   );
                 }
               } catch (e) {
+                // ignore: use_build_context_synchronously
                 if (mounted) Navigator.pop(ctx);
               }
             },

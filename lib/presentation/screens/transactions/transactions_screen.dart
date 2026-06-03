@@ -24,32 +24,27 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserProvider);
-    final currencyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Transações'),
-        actions: [
-          IconButton(
-            icon: const Icon(Iconsax.filter),
-            onPressed: () => _showFilters(),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Transações'), actions: [
+        IconButton(onPressed: _showFilters, icon: const Icon(Iconsax.filter)),
+      ]),
       body: userAsync.when(
         data: (user) {
           if (user == null) return const SizedBox();
           final transactionsAsync = ref.watch(transactionsProvider(user.id));
-
           return transactionsAsync.when(
             data: (transactions) {
-              // Filter
               var filtered = transactions;
               if (_selectedType != null) {
-                filtered = filtered.where((t) => t.type == _selectedType).toList();
+                filtered =
+                    filtered.where((t) => t.type == _selectedType).toList();
               }
               if (_selectedCategory != null) {
-                filtered = filtered.where((t) => t.category == _selectedCategory).toList();
+                filtered = filtered
+                    .where((t) => t.category == _selectedCategory)
+                    .toList();
               }
 
               return CustomScrollView(
@@ -61,50 +56,46 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         selectedType: _selectedType,
                         selectedCategory: _selectedCategory,
                         onTypeChanged: (t) => setState(() => _selectedType = t),
-                        onCategoryChanged: (c) => setState(() => _selectedCategory = c),
+                        onCategoryChanged: (c) =>
+                            setState(() => _selectedCategory = c),
                       ),
                     ),
                   ),
                   if (filtered.isEmpty)
-                    SliverFillRemaining(
+                    const SliverFillRemaining(
                       child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Iconsax.receipt_2_1, size: 64, color: Theme.of(context).colorScheme.onSurface.withAlpha((0.3 * 255).round())),
-                            const SizedBox(height: 16),
-                            Text('Nenhuma transação', style: Theme.of(context).textTheme.titleMedium),
-                            const SizedBox(height: 8),
-                            Text('Toque em + para adicionar', style: Theme.of(context).textTheme.bodyMedium),
-                          ],
-                        ),
-                      ),
+                          child: Text('Nenhuma transação encontrada',
+                              style: TextStyle(color: Colors.grey))),
                     )
                   else
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final t = filtered[index];
-                          final showDate = index == 0 ||
-                              !_isSameDay(t.date, filtered[index - 1].date);
+                        (context, i) {
+                          final t = filtered[i];
+                          final showDate = i == 0 ||
+                              !_isSameDay(t.date, filtered[i - 1].date);
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (showDate)
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                                  child: Text(
-                                    _formatDate(t.date),
-                                    style: Theme.of(context).textTheme.titleSmall,
-                                  ),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 16, 8, 8),
+                                  child: Text(_formatDate(t.date),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall),
                                 ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 4),
                                 child: TransactionTile(
                                   transaction: t,
-                                  currencyFormat: currencyFormat,
-                                  onDelete: () => _deleteTransaction(context, ref, user.id, t.id),
-                                ).animate().fadeIn(delay: Duration(milliseconds: index * 30)),
+                                  currencyFormat: currency,
+                                  onDelete: () =>
+                                      _deleteTransaction(user.id, t.id),
+                                ).animate().fadeIn(
+                                    delay: Duration(milliseconds: i * 30)),
                               ),
                             ],
                           );
@@ -125,41 +116,44 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go('/transactions/add'),
-        backgroundColor: AppTheme.primaryGreen,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? AppTheme.primaryDark
+            : AppTheme.primaryLight,
         foregroundColor: Colors.white,
         icon: const Icon(Iconsax.add),
         label: const Text('Nova transação'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(40)),
       ),
     );
   }
 
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
-
   String _formatDate(DateTime date) {
-    final today = DateTime.now();
-    if (_isSameDay(date, today)) return 'Hoje';
-    if (_isSameDay(date, today.subtract(const Duration(days: 1)))) return 'Ontem';
+    final now = DateTime.now();
+    if (_isSameDay(date, now)) return 'Hoje';
+    if (_isSameDay(date, now.subtract(const Duration(days: 1)))) return 'Ontem';
     return DateFormat("dd 'de' MMMM", 'pt_BR').format(date);
   }
 
-  Future<void> _deleteTransaction(BuildContext context, WidgetRef ref, String userId, String id) async {
+  Future<void> _deleteTransaction(String userId, String id) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Excluir transação'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+        title: const Text('Excluir'),
         content: const Text('Tem certeza que deseja excluir esta transação?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.dangerRed),
-            child: const Text('Excluir'),
-          ),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(foregroundColor: AppTheme.errorDark),
+              child: const Text('Excluir')),
         ],
       ),
     );
-
     if (confirm == true) {
       await ref.read(transactionsRepositoryProvider).deleteTransaction(id);
       ref.invalidate(transactionsProvider(userId));
@@ -169,49 +163,41 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   void _showFilters() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
       builder: (_) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Filtros', style: Theme.of(context).textTheme.titleLarge),
+            const Text('Filtros',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
-            Text('Tipo', style: Theme.of(context).textTheme.titleSmall),
+            const Text('Tipo', style: TextStyle(fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
                 FilterChip(
-                  label: const Text('Receitas'),
-                  selected: _selectedType == TransactionType.income,
-                  onSelected: (v) {
-                    setState(() => _selectedType = v ? TransactionType.income : null);
-                    Navigator.pop(context);
-                  },
-                ),
+                    label: const Text('Receitas'),
+                    selected: _selectedType == TransactionType.income,
+                    onSelected: (v) => setState(() =>
+                        _selectedType = v ? TransactionType.income : null)),
                 FilterChip(
-                  label: const Text('Despesas'),
-                  selected: _selectedType == TransactionType.expense,
-                  onSelected: (v) {
-                    setState(() => _selectedType = v ? TransactionType.expense : null);
-                    Navigator.pop(context);
-                  },
-                ),
+                    label: const Text('Despesas'),
+                    selected: _selectedType == TransactionType.expense,
+                    onSelected: (v) => setState(() =>
+                        _selectedType = v ? TransactionType.expense : null)),
               ],
             ),
             const SizedBox(height: 16),
             TextButton(
-              onPressed: () {
-                setState(() {
-                  _selectedType = null;
-                  _selectedCategory = null;
-                });
-                Navigator.pop(context);
-              },
-              child: const Text('Limpar filtros'),
-            ),
+                onPressed: () => setState(() {
+                      _selectedType = null;
+                      _selectedCategory = null;
+                    }),
+                child: const Text('Limpar filtros')),
           ],
         ),
       ),
@@ -225,32 +211,30 @@ class _FilterChips extends StatelessWidget {
   final ValueChanged<TransactionType?> onTypeChanged;
   final ValueChanged<String?> onCategoryChanged;
 
-  const _FilterChips({
-    this.selectedType,
-    this.selectedCategory,
-    required this.onTypeChanged,
-    required this.onCategoryChanged,
-  });
+  const _FilterChips(
+      {this.selectedType,
+      this.selectedCategory,
+      required this.onTypeChanged,
+      required this.onCategoryChanged});
 
   @override
   Widget build(BuildContext context) {
-    if (selectedType == null && selectedCategory == null) return const SizedBox();
-
+    if (selectedType == null && selectedCategory == null) {
+      return const SizedBox();
+    }
     return Wrap(
       spacing: 8,
       children: [
         if (selectedType != null)
           Chip(
-            label: Text(selectedType == TransactionType.income ? 'Receitas' : 'Despesas'),
-            deleteIcon: const Icon(Icons.close, size: 16),
-            onDeleted: () => onTypeChanged(null),
-          ),
+              label: Text(selectedType == TransactionType.income
+                  ? 'Receitas'
+                  : 'Despesas'),
+              onDeleted: () => onTypeChanged(null)),
         if (selectedCategory != null)
           Chip(
-            label: Text(selectedCategory!),
-            deleteIcon: const Icon(Icons.close, size: 16),
-            onDeleted: () => onCategoryChanged(null),
-          ),
+              label: Text(selectedCategory!),
+              onDeleted: () => onCategoryChanged(null)),
       ],
     );
   }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iconsax/iconsax.dart';
@@ -20,278 +19,249 @@ class StockDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
-  final _qtyController = TextEditingController();
-  final _priceController = TextEditingController();
-  bool _isBuying = false;
+  final _qtyCtrl = TextEditingController();
+  final _priceCtrl = TextEditingController();
+  bool _buying = false;
 
   @override
   void dispose() {
-    _qtyController.dispose();
-    _priceController.dispose();
+    _qtyCtrl.dispose();
+    _priceCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final stockAsync = ref.watch(stockQuoteProvider(widget.symbol));
-    final currencyFormat = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.symbol),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Iconsax.notification),
-            onPressed: () {},
-          ),
-        ],
-      ),
+          title: Text(widget.symbol),
+          leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios),
+              onPressed: () => context.pop())),
       body: stockAsync.when(
-        data: (stock) {
-          if (stock == null) {
-            return const Center(child: Text('Ação não encontrada'));
-          }
-          return _StockDetailContent(
-            stock: stock,
-            currencyFormat: currencyFormat,
-            onBuy: () => _showBuySheet(context, stock, currencyFormat),
-          );
-        },
+        data: (stock) => stock == null
+            ? const Center(child: Text('Ação não encontrada'))
+            : _DetailContent(
+                stock: stock,
+                currency: currency,
+                onBuy: () => _showBuySheet(stock, currency)),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Erro: $e')),
       ),
     );
   }
 
-  void _showBuySheet(BuildContext context, StockModel stock, NumberFormat fmt) {
-    _priceController.text = stock.currentPrice.toStringAsFixed(2);
+  void _showBuySheet(StockModel stock, NumberFormat fmt) {
+    _priceCtrl.text = stock.currentPrice.toStringAsFixed(2);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
       builder: (_) => Padding(
         padding: EdgeInsets.only(
-          left: 24, right: 24, top: 24,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Adicionar à carteira', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(stock.symbol, style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 20),
-            TextField(
-              controller: _qtyController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Quantidade de ações'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _priceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Preço médio (R\$)'),
-            ),
-            const SizedBox(height: 24),
-            StatefulBuilder(
-              builder: (ctx, setLocal) => LoadingButton(
-                onPressed: () async {
-                  final user = await ref.read(currentUserProvider.future);
-                  if (user == null) return;
-                  final qty = double.tryParse(_qtyController.text) ?? 0;
-                  final price = double.tryParse(_priceController.text) ?? 0;
-                  if (qty <= 0 || price <= 0) return;
-
-                  setLocal(() => _isBuying = true);
-                  try {
-                    await ref.read(investmentsRepositoryProvider).addInvestment(
-                          userId: user.id,
-                          symbol: stock.symbol,
-                          name: stock.name,
-                          quantity: qty,
-                          price: price,
-                          purchaseDate: DateTime.now(),
-                        );
-                    ref.invalidate(portfolioProvider(user.id));
-                    if (context.mounted) {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${stock.symbol} adicionado à carteira!')),
-                      );
-                    }
-                  } finally {
-                    setLocal(() => _isBuying = false);
-                  }
-                },
-                isLoading: _isBuying,
-                child: const Text('Adicionar à Carteira'),
-              ),
-            ),
-          ],
-        ),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Adicionar à carteira',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(stock.symbol),
+              const SizedBox(height: 24),
+              TextField(
+                  controller: _qtyCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Quantidade')),
+              const SizedBox(height: 16),
+              TextField(
+                  controller: _priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'Preço médio (R\$)')),
+              const SizedBox(height: 28),
+              StatefulBuilder(
+                  builder: (ctx, setLocal) => LoadingButton(
+                        onPressed: () async {
+                          final user =
+                              await ref.read(currentUserProvider.future);
+                          if (user == null) return;
+                          final qty = double.tryParse(_qtyCtrl.text) ?? 0;
+                          final price = double.tryParse(_priceCtrl.text) ?? 0;
+                          if (qty <= 0 || price <= 0) return;
+                          setLocal(() => _buying = true);
+                          try {
+                            await ref
+                                .read(investmentsRepositoryProvider)
+                                .addInvestment(
+                                    userId: user.id,
+                                    symbol: stock.symbol,
+                                    name: stock.name,
+                                    quantity: qty,
+                                    price: price,
+                                    purchaseDate: DateTime.now());
+                            ref.invalidate(portfolioProvider(user.id));
+                            // ignore: use_build_context_synchronously
+                            if (context.mounted) Navigator.pop(context);
+                          } finally {
+                            setLocal(() => _buying = false);
+                          }
+                        },
+                        isLoading: _buying,
+                        child: const Text('Adicionar'),
+                      )),
+            ]),
       ),
     );
   }
 }
 
-class _StockDetailContent extends ConsumerWidget {
+class _DetailContent extends ConsumerWidget {
   final StockModel stock;
-  final NumberFormat currencyFormat;
+  final NumberFormat currency;
   final VoidCallback onBuy;
-
-  const _StockDetailContent({
-    required this.stock,
-    required this.currencyFormat,
-    required this.onBuy,
-  });
+  const _DetailContent(
+      {required this.stock, required this.currency, required this.onBuy});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // removed unused histAsync
-
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Price header
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      currencyFormat.format(stock.currentPrice),
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: stock.isPositive
-                          ? AppTheme.primaryGreen.withAlpha((0.15 * 255).round())
-                          : AppTheme.dangerRed.withAlpha((0.15 * 255).round()),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
+            padding: const EdgeInsets.all(24),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(currency.format(stock.currentPrice),
+                    style: Theme.of(context).textTheme.displayMedium),
+                const SizedBox(width: 14),
+                Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                        color: (stock.isPositive
+                                ? (isDark
+                                    ? AppTheme.primaryDark
+                                    : AppTheme.primaryLight)
+                                : AppTheme.errorDark)
+                            .withAlpha(40),
+                        borderRadius: BorderRadius.circular(30)),
+                    child: Text(
                         '${stock.isPositive ? '+' : ''}${stock.changePercent.toStringAsFixed(2)}%',
                         style: TextStyle(
-                          color: stock.isPositive ? AppTheme.primaryGreen : AppTheme.dangerRed,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: 'Poppins',
-                        ),
-                      ),
-                    ),
-                  ],
-                ).animate().fadeIn().slideY(begin: -0.1),
-
-                const SizedBox(height: 4),
-                Text(
-                  'Variação: ${currencyFormat.format(stock.change.abs())}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-
-                const SizedBox(height: 24),
-
-                // Chart
-                FutureBuilder<List<Map<String, dynamic>>>(
-                  future: ref.read(investmentsRepositoryProvider).getHistoricalData(stock.symbol),
-                  builder: (context, snap) {
-                    if (!snap.hasData) {
-                      return Container(
-                        height: 200,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardTheme.color,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Center(child: CircularProgressIndicator()),
-                      );
-                    }
-
-                    final data = snap.data!;
-                    final spots = data.asMap().entries.map((e) {
-                      return FlSpot(e.key.toDouble(), (e.value['close'] as num).toDouble());
-                    }).toList();
-
-                    final minY = spots.map((s) => s.y).reduce((a, b) => a < b ? a : b);
-                    final maxY = spots.map((s) => s.y).reduce((a, b) => a > b ? a : b);
-
+                            color: stock.isPositive
+                                ? (isDark
+                                    ? AppTheme.primaryDark
+                                    : AppTheme.primaryLight)
+                                : AppTheme.errorDark,
+                            fontWeight: FontWeight.w600))),
+              ]),
+              const SizedBox(height: 28),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: ref
+                    .read(investmentsRepositoryProvider)
+                    .getHistoricalData(stock.symbol),
+                builder: (_, snap) {
+                  if (!snap.hasData) {
                     return Container(
-                      height: 200,
-                      padding: const EdgeInsets.only(top: 16, right: 16),
+                        height: 220,
+                        decoration: BoxDecoration(
+                            color: Theme.of(context).cardTheme.color,
+                            borderRadius: BorderRadius.circular(28)),
+                        child:
+                            const Center(child: CircularProgressIndicator()));
+                  }
+                  final spots = snap.data!
+                      .asMap()
+                      .entries
+                      .map((e) => FlSpot(e.key.toDouble(),
+                          (e.value['close'] as num).toDouble()))
+                      .toList();
+                  final minY =
+                      spots.map((s) => s.y).reduce((a, b) => a < b ? a : b);
+                  final maxY =
+                      spots.map((s) => s.y).reduce((a, b) => a > b ? a : b);
+                  return Container(
+                      height: 220,
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).cardTheme.color,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Theme.of(context).dividerColor),
-                      ),
-                      child: LineChart(
-                        LineChartData(
-                          minY: minY * 0.98,
-                          maxY: maxY * 1.02,
-                          gridData: const FlGridData(show: false),
-                          borderData: FlBorderData(show: false),
-                          titlesData: const FlTitlesData(show: false),
-                          lineBarsData: [
-                            LineChartBarData(
+                          color: Theme.of(context).cardTheme.color,
+                          borderRadius: BorderRadius.circular(28)),
+                      child: LineChart(LineChartData(
+                        minY: minY * 0.98,
+                        maxY: maxY * 1.02,
+                        gridData: const FlGridData(show: false),
+                        borderData: FlBorderData(show: false),
+                        titlesData: const FlTitlesData(show: false),
+                        lineBarsData: [
+                          LineChartBarData(
                               spots: spots,
                               isCurved: true,
-                              color: stock.isPositive ? AppTheme.primaryGreen : AppTheme.dangerRed,
+                              color: stock.isPositive
+                                  ? (isDark
+                                      ? AppTheme.primaryDark
+                                      : AppTheme.primaryLight)
+                                  : AppTheme.errorDark,
                               barWidth: 2,
                               dotData: const FlDotData(show: false),
                               belowBarData: BarAreaData(
-                                show: true,
-                                color: (stock.isPositive ? AppTheme.primaryGreen : AppTheme.dangerRed)
-                                  .withAlpha((0.1 * 255).round()),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ).animate().fadeIn(delay: 200.ms);
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // Stats grid
-                Text('Detalhes', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                GridView.count(
+                                  show: true,
+                                  color: (stock.isPositive
+                                          ? (isDark
+                                              ? AppTheme.primaryDark
+                                              : AppTheme.primaryLight)
+                                          : AppTheme.errorDark)
+                                      .withAlpha(40)))
+                        ],
+                      )));
+                },
+              ),
+              const SizedBox(height: 28),
+              const Text('Detalhes',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18)),
+              const SizedBox(height: 16),
+              GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: 2,
                   childAspectRatio: 2.5,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
                   children: [
-                    _StatTile(label: 'Abertura', value: currencyFormat.format(stock.openPrice ?? 0)),
-                    _StatTile(label: 'Máxima', value: currencyFormat.format(stock.highPrice ?? 0)),
-                    _StatTile(label: 'Mínima', value: currencyFormat.format(stock.lowPrice ?? 0)),
-                    _StatTile(label: 'Volume', value: _formatVolume(stock.volume ?? 0)),
-                  ],
-                ).animate().fadeIn(delay: 300.ms),
-              ],
-            ),
+                    _StatTile(
+                        label: 'Abertura',
+                        value: currency.format(stock.openPrice ?? 0)),
+                    _StatTile(
+                        label: 'Máxima',
+                        value: currency.format(stock.highPrice ?? 0)),
+                    _StatTile(
+                        label: 'Mínima',
+                        value: currency.format(stock.lowPrice ?? 0)),
+                    _StatTile(
+                        label: 'Volume',
+                        value: _formatVolume(stock.volume ?? 0)),
+                  ]),
+            ]),
           ),
         ),
-
-        // Buy button
         Padding(
-          padding: const EdgeInsets.all(20),
-          child: ElevatedButton.icon(
-            onPressed: onBuy,
-            icon: const Icon(Iconsax.add_circle),
-            label: const Text('Adicionar à Carteira'),
-          ),
-        ),
+            padding: const EdgeInsets.all(24),
+            child: ElevatedButton.icon(
+                onPressed: onBuy,
+                icon: const Icon(Iconsax.add_circle),
+                label: const Text('Adicionar à carteira'),
+                style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(40))))),
       ],
     );
   }
@@ -305,30 +275,29 @@ class _StockDetailContent extends ConsumerWidget {
 }
 
 class _StatTile extends StatelessWidget {
-  final String label;
-  final String value;
+  final String label, value;
   const _StatTile({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 2),
-          Text(value, style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: Theme.of(context).textTheme.titleLarge?.color,
-          )),
-        ],
-      ),
-    );
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: Theme.of(context).cardTheme.color,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withAlpha(8),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ]),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(label, style: const TextStyle(color: Colors.grey)),
+              const SizedBox(height: 4),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w600))
+            ]));
   }
 }

@@ -65,7 +65,8 @@ class UserModel extends Equatable {
       );
 
   @override
-  List<Object?> get props => [id, email, name, avatarUrl, monthlyIncome, monthlyBudget, currency];
+  List<Object?> get props =>
+      [id, email, name, avatarUrl, monthlyIncome, monthlyBudget, currency];
 }
 
 // ============================================================
@@ -98,12 +99,15 @@ class TransactionModel extends Equatable {
     required this.createdAt,
   });
 
-  factory TransactionModel.fromJson(Map<String, dynamic> json) => TransactionModel(
+  factory TransactionModel.fromJson(Map<String, dynamic> json) =>
+      TransactionModel(
         id: json['id'] as String,
         userId: json['user_id'] as String,
         title: json['title'] as String,
         amount: (json['amount'] as num).toDouble(),
-        type: json['type'] == 'income' ? TransactionType.income : TransactionType.expense,
+        type: json['type'] == 'income'
+            ? TransactionType.income
+            : TransactionType.expense,
         category: json['category'] as String,
         description: json['description'] as String?,
         date: DateTime.parse(json['date'] as String),
@@ -126,6 +130,8 @@ class TransactionModel extends Equatable {
 
   @override
   List<Object?> get props => [id, userId, title, amount, type, category, date];
+
+  get accountId => null;
 }
 
 // ============================================================
@@ -192,12 +198,14 @@ class UserInvestmentModel extends Equatable {
 
   double currentValue(double currentPrice) => quantity * currentPrice;
 
-  double profitLoss(double currentPrice) => currentValue(currentPrice) - totalInvested;
+  double profitLoss(double currentPrice) =>
+      currentValue(currentPrice) - totalInvested;
 
   double profitLossPercent(double currentPrice) =>
       totalInvested > 0 ? (profitLoss(currentPrice) / totalInvested) * 100 : 0;
 
-  factory UserInvestmentModel.fromJson(Map<String, dynamic> json) => UserInvestmentModel(
+  factory UserInvestmentModel.fromJson(Map<String, dynamic> json) =>
+      UserInvestmentModel(
         id: json['id'] as String,
         userId: json['user_id'] as String,
         symbol: json['symbol'] as String,
@@ -248,5 +256,6 @@ class BudgetSummaryModel extends Equatable {
   double get balance => totalIncome - totalExpenses;
 
   @override
-  List<Object?> get props => [totalIncome, totalExpenses, periodStart, periodEnd];
+  List<Object?> get props =>
+      [totalIncome, totalExpenses, periodStart, periodEnd];
 }
