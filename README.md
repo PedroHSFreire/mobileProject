@@ -44,6 +44,3 @@ Aplicativo multiplataforma (Android, iOS, Web) para gerenciamento de finanças p
 
 - Flutter SDK (≥3.22) instalado e configurado ([guia oficial](https://docs.flutter.dev/get-started/install)).
 - Editor de sua preferência (VS Code, Android Studio, IntelliJ).
-- Conta gratuita no [Supabase](https://supabase.com) (para criar o projeto e obter as chaves).
-- Conta no [Brapi](https://brapi.dev) (recomendado para dados de ações brasileiras).
-- Chave gratuita da [Alpha Vantage](https://www.alphavantage.co/support/#api-key) (fallback).
